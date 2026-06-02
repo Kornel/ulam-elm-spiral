@@ -1,0 +1,75 @@
+name: Deploy to GitHub Pages
+
+on:
+  push:
+    branches: ['**']
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Deploy to gh-pages
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+
+          # Create temp directory for the new content
+          mkdir -p /tmp/deploy
+
+          BRANCH_NAME="${GITHUB_REF#refs/heads/}"
+
+          # For main branch, deploy to root
+          if [ "$BRANCH_NAME" = "main" ]; then
+            cp index.html /tmp/deploy/
+          else
+            # For other branches, create branch-specific directory
+            mkdir -p "/tmp/deploy/$BRANCH_NAME"
+            cp index.html "/tmp/deploy/$BRANCH_NAME/"
+          fi
+
+          # Switch to gh-pages branch
+          git fetch origin gh-pages 2>/dev/null || true
+          git checkout -B gh-pages origin/gh-pages 2>/dev/null || git checkout --orphan gh-pages
+
+          # Copy files
+          if [ "$BRANCH_NAME" = "main" ]; then
+            cp /tmp/deploy/index.html .
+          else
+            mkdir -p "$BRANCH_NAME"
+            cp "/tmp/deploy/$BRANCH_NAME/index.html" "$BRANCH_NAME/"
+          fi
+
+          git add -A
+          git commit -m "Deploy from $BRANCH_NAME" --allow-empty
+          git push origin gh-pages
+
+  enable-pages:
+    runs-on: ubuntu-latest
+    needs: deploy
+    if: github.ref == 'refs/heads/main'
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v4
+
+      - name: Upload artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: '.'
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v2
