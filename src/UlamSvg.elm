@@ -80,5 +80,5 @@ plotSpiral n wx wy screenWidth screenHeight =
         , fontSize "8"
         ] [Html.text (if prime then (toString n) else "-")]
   in
-    [toPoly elems] ++ (List.map toText elems)
+    List.map toText elems
      |> svg [ width strWidth, height strHeight]
